@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseGate — API Uptime &amp; DevOps Control Plane</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-grad: radial-gradient(circle at 15% 10%, rgba(59, 130, 246, 0.14), transparent 40%),
+                 radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.1), transparent 35%);
+      --panel: rgba(15, 23, 42, 0.85);
+      --panel-solid: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --up: #22c55e;
+      --down: #ef4444;
+      --warn: #f59e0b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: white;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.25);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill-live {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--text);
+      text-decoration: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .nav-links a:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    /* KPI Summary Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 820px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-top: 6px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-value.up { color: #4ade80; }
+    .kpi-value.down { color: #f87171; }
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin: 0 0 12px;
+      color: #cbd5e1;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: 1.2fr 2.2fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 760px) {
+      form { grid-template-columns: 1fr; }
+    }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.7);
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    button {
+      background: var(--accent);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+    button.secondary:hover { border-color: var(--accent); background: rgba(30, 41, 59, 1); }
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+    button.danger:hover { background: rgba(239, 68, 68, 0.25); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+    .search-box {
+      min-width: 220px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .badge.Up { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .badge.Down { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .badge.Pending { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+    .env-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .actions { display: flex; gap: 6px; }
+
+    .latency-bar-bg {
+      width: 90px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .latency-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .architecture-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (max-width: 760px) {
+      .architecture-grid { grid-template-columns: 1fr; }
+    }
+    .arch-item {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.45);
+    }
+    .arch-item strong { font-size: 0.86rem; color: #e2e8f0; }
+    .arch-item p { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">PG</div>
+        <div>
+          <h1>
+            PulseGate
+            <span class="pill-live"><span class="dot-pulse"></span> Live Monitor</span>
+          </h1>
+          <div class="subtitle">.NET 8 C# API Uptime, Latency &amp; DevOps Observability Control Plane</div>
+        </div>
+      </div>
+      <div class="nav-links">
+        <a href="/swagger" target="_blank">Swagger API</a>
+        <a href="/metrics" target="_blank">Prometheus /metrics</a>
+        <a href="/health/ready" target="_blank">K8s Readiness</a>
+        <a href="/api/info" target="_blank">Service Info</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Monitored Endpoints</div>
+        <div class="kpi-value" id="kpi-total">0</div>
+        <div class="kpi-sub">Active API targets</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Healthy (Up)</div>
+        <div class="kpi-value up" id="kpi-up">0</div>
+        <div class="kpi-sub">HTTP 2xx–3xx responses</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Degraded / Down</div>
+        <div class="kpi-value down" id="kpi-down">0</div>
+        <div class="kpi-sub">Timeout or 4xx/5xx</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Latency</div>
+        <div class="kpi-value" id="kpi-latency">-</div>
+        <div class="kpi-sub">Across checked targets</div>
+      </div>
+    </section>
+
+    <div class="card">
+      <div class="card-title">Register New API Endpoint</div>
+      <form id="add-form">
+        <input type="text" id="name" placeholder="Service Name (e.g. Auth API)" required />
+        <input type="url" id="url" placeholder="https://api.example.com/health" required />
+        <select id="env">
+          <option value="production">production</option>
+          <option value="staging">staging</option>
+          <option value="external">external</option>
+        </select>
+        <button type="submit">+ Add Target</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="tabs" id="env-tabs">
+          <button type="button" class="tab active" data-env="all">All</button>
+          <button type="button" class="tab" data-env="production">Production</button>
+          <button type="button" class="tab" data-env="staging">Staging</button>
+          <button type="button" class="tab" data-env="external">External</button>
+        </div>
+        <input type="search" id="search" class="search-box" placeholder="Search service or URL..." />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service &amp; Endpoint</th>
+              <th>Env</th>
+              <th>Status</th>
+              <th>HTTP</th>
+              <th>Latency</th>
+              <th>Last Checked</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="targets-body">
+            <tr><td colspan="7" class="muted">Loading targets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">How PulseGate Bridges .NET Backend &amp; DevOps</div>
+      <div class="architecture-grid">
+        <div class="arch-item">
+          <strong>.NET 8 Background Worker</strong>
+          <p>Probes registered APIs every 30s using <code>IHttpClientFactory</code> and tracks latency in ms.</p>
+        </div>
+        <div class="arch-item">
+          <strong>Prometheus &amp; Grafana</strong>
+          <p>Exports <code>pulsegate_target_up</code> and <code>pulsegate_target_latency_ms</code> at <code>/metrics</code>.</p>
+        </div>
+        <div class="arch-item">
+          <strong>Docker, CI/CD &amp; Kubernetes</strong>
+          <p>Multi-stage Alpine image, GitHub Actions + Trivy scan, K8s probes &amp; HPA, plus Terraform.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allTargets = [];
+    let currentEnv = 'all';
+
+    async function loadTargets() {
+      const res = await fetch('/api/targets');
+      allTargets = await res.json();
+      updateKpis(allTargets);
+      renderTable();
+    }
+
+    function updateKpis(targets) {
+      const total = targets.length;
+      const up = targets.filter(t => t.status === 'Up').length;
+      const down = targets.filter(t => t.status === 'Down').length;
+      const latencies = targets.map(t => t.lastLatencyMs).filter(v => v != null);
+      const avg = latencies.length
+        ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) + ' ms'
+        : '-';
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-up').textContent = up;
+      document.getElementById('kpi-down').textContent = down;
+      document.getElementById('kpi-latency').textContent = avg;
+    }
+
+    function latencyColor(ms) {
+      if (ms < 300) return '#22c55e';
+      if (ms < 1000) return '#f59e0b';
+      return '#ef4444';
+    }
+
+    function renderTable() {
+      const query = document.getElementById('search').value.trim().toLowerCase();
+      const filtered = allTargets.filter(t => {
+        const matchEnv = currentEnv === 'all' || t.environment === currentEnv;
+        const matchQuery = !query || t.name.toLowerCase().includes(query) || t.url.toLowerCase().includes(query);
+        return matchEnv && matchQuery;
+      });
+
+      const tbody = document.getElementById('targets-body');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No matching targets found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const ms = t.lastLatencyMs;
+        const pct = ms != null ? Math.min(100, Math.max(8, (ms / 1500) * 100)) : 0;
+        const color = ms != null ? latencyColor(ms) : '#64748b';
+        return `
+          <tr>
+            <td>
+              <div><strong>${escapeHtml(t.name)}</strong></div>
+              <div class="muted mono">${escapeHtml(t.url)}</div>
+            </td>
+            <td><span class="env-tag">${escapeHtml(t.environment)}</span></td>
+            <td><span class="badge ${t.status}">${t.status}</span></td>
+            <td class="mono">${t.lastStatusCode ?? '-'}</td>
+            <td>
+              <div class="mono">${ms != null ? ms + ' ms' : '-'}</div>
+              <div class="latency-bar-bg">
+                <div class="latency-bar-fill" style="width:${pct}%; background:${color};"></div>
+              </div>
+            </td>
+            <td class="muted">${t.lastCheckedUtc ? new Date(t.lastCheckedUtc).toLocaleTimeString() : 'Pending'}</td>
+            <td>
+              <div class="actions">
+                <button class="secondary" onclick="probeTarget('${t.id}')">Probe</button>
+                <button class="danger" onclick="deleteTarget('${t.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('env-tabs').addEventListener('click', (e) => {
+      if (!e.target.classList.contains('tab')) return;
+      document.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+      e.target.classList.add('active');
+      currentEnv = e.target.dataset.env;
+      renderTable();
+    });
+
+    document.getElementById('search').addEventListener('input', renderTable);
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const url = document.getElementById('url').value;
+      const environment = document.getElementById('env').value;
+
+      await fetch('/api/targets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, url, environment })
+      });
+
+      e.target.reset();
+      await loadTargets();
+    });
+
+    async function probeTarget(id) {
+      await fetch(`/api/targets/${id}/probe`, { method: 'POST' });
+      await loadTargets();
+    }
+
+    async function deleteTarget(id) {
+      await fetch(`/api/targets/${id}`, { method: 'DELETE' });
+      await loadTargets();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    loadTargets();
+    setInterval(loadTargets, 10000);
+  </script>
+</body>
+</html>

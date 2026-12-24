@@ -1,0 +1,50 @@
+services:
+  pulsegate-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pulsegate-api
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - APP_VERSION=1.0.0-compose
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health/live"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks:
+      - pulsegate-net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: pulsegate-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      pulsegate-api:
+        condition: service_healthy
+    networks:
+      - pulsegate-net
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: pulsegate-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - pulsegate-net
+
+networks:
+  pulsegate-net:
+    driver: bridge
